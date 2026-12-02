@@ -1,0 +1,10 @@
+{
+  "A_majority_valid": {
+    "accuracy": 0.1821,
+    "macro_f1": 0.044
+  },
+  "A_tfidf_valid": {
+    "accuracy": 0.7944,
+    "macro_f1": 0.7765
+  }
+}

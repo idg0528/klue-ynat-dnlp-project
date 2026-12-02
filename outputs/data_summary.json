@@ -1,0 +1,35 @@
+{
+  "source": "klue/klue/ynat (Hugging Face)",
+  "raw_train_count": 45678,
+  "raw_validation_as_test_count": 9107,
+  "train_count": 41110,
+  "valid_count": 4568,
+  "test_count": 9107,
+  "train_label_dist": {
+    "0": 4711,
+    "1": 5506,
+    "2": 4620,
+    "3": 5176,
+    "4": 7488,
+    "5": 6968,
+    "6": 6641
+  },
+  "valid_label_dist": {
+    "0": 524,
+    "1": 612,
+    "2": 513,
+    "3": 575,
+    "4": 832,
+    "5": 774,
+    "6": 738
+  },
+  "test_label_dist": {
+    "0": 554,
+    "1": 1348,
+    "2": 3701,
+    "3": 1369,
+    "4": 835,
+    "5": 578,
+    "6": 722
+  }
+}
