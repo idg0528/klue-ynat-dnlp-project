@@ -5,13 +5,13 @@ __pycache__/
 venv/
 .env
 
-# Data & Cache (대용량 원본 데이터/캐시 업로드 금지 규칙 반영)
+# Data & Cache
 data/*.csv
 data/*.jsonl
 .cache/
 *.hf
 
-# Model Checkpoints (대용량 모델 업로드 금지 규칙 반영)
+# Model Checkpoints
 checkpoints/*.pt
 checkpoints/*.pth
 checkpoints/*.pkl
