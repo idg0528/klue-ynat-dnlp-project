@@ -253,6 +253,46 @@ def main(config_path):
     print("\nError candidates saved.")
     print("Total error candidates:", len(errors))
 
+    # B? C? ?? ?? ?? ??
+    sample_df = test_df[["title", "label"]].copy()
+
+    sample_df["true_label"] = [
+        labels[int(i)] for i in sample_df["label"]
+    ]
+
+    sample_df["original_token_count"] = (
+        sample_df["title"].astype(str).str.split().str.len()
+    )
+
+    sample_df["B_pred_id"] = pred_b
+    sample_df["C_pred_id"] = pred_c
+
+    sample_df["B_pred_label"] = [
+        labels[int(i)] for i in pred_b
+    ]
+
+    sample_df["C_pred_label"] = [
+        labels[int(i)] for i in pred_c
+    ]
+
+    sample_df["B_correct"] = (
+        sample_df["label"] == sample_df["B_pred_id"]
+    )
+
+    sample_df["C_correct"] = (
+        sample_df["label"] == sample_df["C_pred_id"]
+    )
+
+    sample_df.to_csv(
+        "outputs/test_predictions_B_C.csv",
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print("Individual B/C predictions saved.")
+
+
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
