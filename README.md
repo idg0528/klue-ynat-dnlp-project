@@ -32,4 +32,9 @@ python -m src.predict --ckpt checkpoints/model_C.pt
 ```
 
 ## 3. 주요 결과
-(실행 후 `outputs/experiment_comparison.csv` 및 `outputs/vocab_stats_*.json` 수치를 기입하세요.)
+| 모델 | 설정 / 변경 요인 | Test Accuracy | Test Macro-F1 |
+|---|---|---:|---:|
+| A1: Majority Baseline | 최빈 클래스 예측 | 0.0917 | 0.0240 |
+| A2: TF-IDF + LogReg | 통계적 기준선 (어절 TF-IDF) | 0.6820 | 0.6861 |
+| B: BiGRU (Raw) | 원문 공백 어절 토큰화 (UNK 31.24%) | 0.6419 | 0.6527 |
+| C: BiGRU (Normalized) | 말머리·숫자`<NUM>`·문장부호 정규화 (UNK 17.88%) | **0.6849** | **0.6930** |
