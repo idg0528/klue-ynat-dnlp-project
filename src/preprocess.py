@@ -9,16 +9,19 @@ from src.utils import load_config
 
 
 def normalize_text(text: str) -> str:
-    """Model C 전용 단일 요인 정규화: 말머리 태그 제거 + 숫자 <NUM> 치환 + 문장부호 분리"""
+    """Replace numeric expressions with NUM token."""
     text = str(text).strip()
-    # [속보], [단독], [포토] 등 대괄호 말머리 제거
-    text = re.sub(r"\[[^\]]+\]", " ", text)
-    # 숫자(정수/소수/퍼센트/연도 등)를 <NUM> 토큰으로 치환
-    text = re.sub(r"\d+(?:[.,]\d+)?", " <NUM> ", text)
-    # 주요 문장부호 앞뒤 공백 분리
-    text = re.sub(r"([·…\"'“”‘’(),!?~/%])", r" \1 ", text)
+
+    text = re.sub(
+        r"\d+(?:[.,]\d+)?",
+        " <NUM> ",
+        text
+    )
+
     text = re.sub(r"\s+", " ", text).strip()
+
     return text
+
 
 
 def tokenize(text: str, use_norm: bool = False) -> list[str]:
