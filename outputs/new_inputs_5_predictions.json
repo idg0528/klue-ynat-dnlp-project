@@ -2,7 +2,7 @@
   {
     "input": "[속보] 삼성전자 3분기 영업이익 10조 돌파…반도체 회복세",
     "pred_label": "경제",
-    "confidence": 0.9986
+    "confidence": 0.9988
   },
   {
     "input": "손흥민 리그 10호골 폭발…토트넘 극적 역전승",
@@ -12,16 +12,16 @@
   {
     "input": "여야 예산안 협상 난항…본회의 처리 또 연기",
     "pred_label": "정치",
-    "confidence": 0.9963
+    "confidence": 0.991
   },
   {
     "input": "서울 아파트 전셋값 15주 연속 상승세 지속",
     "pred_label": "경제",
-    "confidence": 0.9986
+    "confidence": 0.9958
   },
   {
     "input": "AI 챗봇 저작권 분쟁 확산…미국 법원 첫 판결 주목",
-    "pred_label": "세계",
-    "confidence": 0.8781
+    "pred_label": "IT과학",
+    "confidence": 0.9144
   }
 ]

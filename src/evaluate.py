@@ -2,24 +2,46 @@ import argparse
 import json
 import os
 import pickle
+
 import pandas as pd
 import torch
+
 from torch.utils.data import DataLoader
-from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    confusion_matrix,
+    classification_report,
+)
+
 from src.models import BiGRUClassifier
-from src.preprocess import tokenize
 from src.train import YNATDataset
 from src.utils import load_config
 
 
-def eval_bigru(ckpt_path: str, test_df: pd.DataFrame, cfg: dict) -> tuple[list[int], float, float]:
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+def eval_bigru(ckpt_path, test_df, cfg):
+    device = torch.device(
+        "cuda" if torch.cuda.is_available() else "cpu"
+    )
+
     ckpt = torch.load(ckpt_path, map_location=device)
+
     with open(ckpt["vocab_path"], "r", encoding="utf-8") as f:
         vocab = json.load(f)
 
-    ds = YNATDataset(test_df["title"].tolist(), test_df["label"].tolist(), vocab, cfg["max_len"], ckpt["use_norm"])
-    loader = DataLoader(ds, batch_size=cfg["batch_size"], shuffle=False)
+    ds = YNATDataset(
+        test_df["title"].tolist(),
+        test_df["label"].tolist(),
+        vocab,
+        cfg["max_len"],
+        ckpt["use_norm"],
+    )
+
+    loader = DataLoader(
+        ds,
+        batch_size=cfg["batch_size"],
+        shuffle=False
+    )
 
     model = BiGRUClassifier(
         vocab_size=len(vocab),
@@ -29,86 +51,217 @@ def eval_bigru(ckpt_path: str, test_df: pd.DataFrame, cfg: dict) -> tuple[list[i
         num_layers=cfg["num_layers"],
         dropout=cfg["dropout"],
     ).to(device)
+
     model.load_state_dict(ckpt["model_state"])
     model.eval()
 
     preds = []
+
     with torch.no_grad():
         for x, _ in loader:
-            preds.extend(model(x.to(device)).argmax(dim=-1).cpu().tolist())
+            logits = model(x.to(device))
+            preds.extend(
+                logits.argmax(dim=-1).cpu().tolist()
+            )
 
     acc = accuracy_score(test_df["label"], preds)
-    f1 = f1_score(test_df["label"], preds, average="macro")
-    return preds, acc, f1
+    macro_f1 = f1_score(
+        test_df["label"],
+        preds,
+        average="macro"
+    )
+
+    return preds, acc, macro_f1
 
 
-def main(config_path: str):
+def main(config_path):
     cfg = load_config(config_path)
+
     test_df = pd.read_csv("data/test.csv")
     labels = cfg["label_names"]
+    label_ids = list(range(len(labels)))
+
     os.makedirs("outputs", exist_ok=True)
 
+    predictions_by_model = {}
     rows = []
 
-    with open("checkpoints/baseline_majority.pkl", "rb") as f:
-        dummy = pickle.load(f)
-    pred_maj = dummy.predict(test_df["title"])
+    # A1: Majority Baseline
+    with open(
+        "checkpoints/baseline_majority.pkl", "rb"
+    ) as f:
+        majority_model = pickle.load(f)
+
+    pred_maj = majority_model.predict(test_df["title"])
+
+    predictions_by_model["A1_Majority"] = pred_maj
+
     rows.append({
         "Model": "A1: Majority Baseline",
-        "Factor": "최빈 클래스 예측",
-        "Test Accuracy": round(accuracy_score(test_df["label"], pred_maj), 4),
-        "Test Macro-F1": round(f1_score(test_df["label"], pred_maj, average="macro"), 4),
+        "Factor": "Majority class prediction",
+        "Test Accuracy": round(
+            accuracy_score(test_df["label"], pred_maj), 4
+        ),
+        "Test Macro-F1": round(
+            f1_score(
+                test_df["label"],
+                pred_maj,
+                average="macro"
+            ), 4
+        ),
     })
 
-    with open("checkpoints/baseline_tfidf.pkl", "rb") as f:
+    # A2: TF-IDF + Logistic Regression
+    with open(
+        "checkpoints/baseline_tfidf.pkl", "rb"
+    ) as f:
         vec, clf = pickle.load(f)
-    pred_tfidf = clf.predict(vec.transform(test_df["title"]))
+
+    pred_tfidf = clf.predict(
+        vec.transform(test_df["title"])
+    )
+
+    predictions_by_model["A2_TFIDF"] = pred_tfidf
+
     rows.append({
         "Model": "A2: TF-IDF + LogReg",
-        "Factor": "통계적 기준선 (어절 TF-IDF)",
-        "Test Accuracy": round(accuracy_score(test_df["label"], pred_tfidf), 4),
-        "Test Macro-F1": round(f1_score(test_df["label"], pred_tfidf, average="macro"), 4),
+        "Factor": "Word-level TF-IDF",
+        "Test Accuracy": round(
+            accuracy_score(test_df["label"], pred_tfidf), 4
+        ),
+        "Test Macro-F1": round(
+            f1_score(
+                test_df["label"],
+                pred_tfidf,
+                average="macro"
+            ), 4
+        ),
     })
 
-    pred_b, acc_b, f1_b = eval_bigru("checkpoints/model_B.pt", test_df, cfg)
+    # B: Raw BiGRU
+    pred_b, acc_b, f1_b = eval_bigru(
+        "checkpoints/model_B.pt",
+        test_df,
+        cfg
+    )
+
+    predictions_by_model["B"] = pred_b
+
     rows.append({
-        "Model": "B: BiGRU (Raw)",
-        "Factor": "원문 공백 어절 토큰화",
+        "Model": "B: BiGRU Raw",
+        "Factor": "Original text",
         "Test Accuracy": round(acc_b, 4),
         "Test Macro-F1": round(f1_b, 4),
     })
 
-    pred_c, acc_c, f1_c = eval_bigru("checkpoints/model_C.pt", test_df, cfg)
+    # C: Numeric Normalization BiGRU
+    pred_c, acc_c, f1_c = eval_bigru(
+        "checkpoints/model_C.pt",
+        test_df,
+        cfg
+    )
+
+    predictions_by_model["C"] = pred_c
+
     rows.append({
-        "Model": "C: BiGRU (Normalized)",
-        "Factor": "말머리·숫자<NUM>·문장부호 정규화 추가",
+        "Model": "C: BiGRU Numeric Normalization",
+        "Factor": "Numeric normalization only (<NUM>)",
         "Test Accuracy": round(acc_c, 4),
         "Test Macro-F1": round(f1_c, 4),
     })
 
+    # Save comparison table
     comp_df = pd.DataFrame(rows)
-    comp_df.to_csv("outputs/experiment_comparison.csv", index=False)
-    print("\n=== Test 실험 비교표 ===")
+
+    comp_df.to_csv(
+        "outputs/experiment_comparison.csv",
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print("\n=== FINAL TEST COMPARISON ===")
     print(comp_df.to_string(index=False))
 
-    # 모델 C 기준 Confusion Matrix 저장
-    cm = pd.DataFrame(confusion_matrix(test_df["label"], pred_c), index=labels, columns=labels)
-    cm.to_csv("outputs/confusion_matrix_C.csv")
+    # Save confusion matrix and per-class metrics
+    for model_key, predictions in predictions_by_model.items():
 
-    # 오류 분석용 오답 샘플 추출 (10개 이상 확보 후 직접 원인 기입)
+        cm = confusion_matrix(
+            test_df["label"],
+            predictions,
+            labels=label_ids
+        )
+
+        cm_df = pd.DataFrame(
+            cm,
+            index=labels,
+            columns=labels
+        )
+
+        cm_df.to_csv(
+            f"outputs/confusion_matrix_{model_key}.csv",
+            encoding="utf-8-sig"
+        )
+
+        report = classification_report(
+            test_df["label"],
+            predictions,
+            labels=label_ids,
+            target_names=labels,
+            output_dict=True,
+            zero_division=0
+        )
+
+        report_df = pd.DataFrame(report).T
+
+        report_df.to_csv(
+            f"outputs/per_class_metrics_{model_key}.csv",
+            encoding="utf-8-sig"
+        )
+
+    print("\nPer-class metrics and confusion matrices saved.")
+
+    # Save C model error analysis candidates
     err_df = test_df.copy()
-    err_df["true_label"] = [labels[i] for i in err_df["label"]]
-    err_df["pred_label"] = [labels[i] for i in pred_c]
-    errors = err_df[err_df["label"] != pred_c].head(15).copy()
+
+    err_df["true_label"] = [
+        labels[int(i)] for i in err_df["label"]
+    ]
+
+    err_df["pred_label"] = [
+        labels[int(i)] for i in pred_c
+    ]
+
+    errors = err_df[
+        err_df["label"] != pred_c
+    ].head(15).copy()
+
     errors["error_cause_note"] = ""
-    errors[["title", "true_label", "pred_label", "error_cause_note"]].to_csv(
-        "outputs/error_analysis_candidates.csv", index=False
+
+    errors[
+        [
+            "title",
+            "true_label",
+            "pred_label",
+            "error_cause_note",
+        ]
+    ].to_csv(
+        "outputs/error_analysis_candidates.csv",
+        index=False,
+        encoding="utf-8-sig"
     )
-    print("\n오류 분석 후보 저장 완료: outputs/error_analysis_candidates.csv")
+
+    print("\nError candidates saved.")
+    print("Total error candidates:", len(errors))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", default="configs/config.json")
+
+    parser.add_argument(
+        "--config",
+        default="configs/config.json"
+    )
+
     args = parser.parse_args()
+
     main(args.config)

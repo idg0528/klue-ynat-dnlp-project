@@ -1,5 +1,5 @@
-Model,Factor,Test Accuracy,Test Macro-F1
-A1: Majority Baseline,최빈 클래스 예측,0.0917,0.024
-A2: TF-IDF + LogReg,통계적 기준선 (어절 TF-IDF),0.682,0.6861
-B: BiGRU (Raw),원문 공백 어절 토큰화,0.6419,0.6527
-C: BiGRU (Normalized),말머리·숫자<NUM>·문장부호 정규화 추가,0.6849,0.693
+﻿Model,Factor,Test Accuracy,Test Macro-F1
+A1: Majority Baseline,Majority class prediction,0.0917,0.024
+A2: TF-IDF + LogReg,Word-level TF-IDF,0.682,0.6861
+B: BiGRU Raw,Original text,0.6212,0.6277
+C: BiGRU Numeric Normalization,Numeric normalization only (<NUM>),0.6608,0.6624
